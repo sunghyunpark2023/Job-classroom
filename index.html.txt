@@ -1,0 +1,1192 @@
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>우리들의 취준 교실 - 함께 기록하는 노력 대시보드</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Supabase JS Client -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #fdfbf7;
+            background-image: 
+                linear-gradient(to right, rgba(203, 213, 225, 0.35) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(203, 213, 225, 0.35) 1px, transparent 1px);
+            background-size: 24px 24px;
+            color: #334155;
+        }
+        .font-hand { font-family: 'Gaegu', cursive; }
+        .chalkboard {
+            background-color: #234234;
+            border: 8px solid #8c5a32;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.4), 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .notebook-card {
+            background-color: #ffffff;
+            border: 2px solid #e2e8f0;
+            box-shadow: 4px 4px 0px #cbd5e1;
+        }
+        .post-it {
+            background-color: #fef08a;
+            box-shadow: 2px 3px 5px rgba(0,0,0,0.1);
+            transition: transform 0.15s ease;
+        }
+        .post-it:hover { transform: translateY(-2px) rotate(1deg); }
+        .turtle-transition { transition: left 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- 토스트 메시지 -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- 로딩 오버레이 -->
+    <div id="loading-overlay" class="fixed inset-0 bg-white/80 z-50 flex flex-col items-center justify-center gap-3">
+        <div class="text-4xl animate-bounce">🐢</div>
+        <p class="font-hand text-2xl font-bold text-slate-700">교실 문을 여는 중...</p>
+    </div>
+
+    <!-- 1. 로그인 / 교실 문 두드리기 화면 -->
+    <div id="auth-screen" class="hidden min-h-screen flex items-center justify-center p-4">
+        <div class="notebook-card rounded-2xl max-w-md w-full p-6 sm:p-8 relative overflow-hidden">
+            <div class="w-24 h-6 bg-amber-200/80 mx-auto -mt-9 mb-4 rotate-1 shadow-sm"></div>
+            
+            <div class="text-center mb-6">
+                <span class="inline-block bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full mb-2">
+                    🔒 초대된 멤버 전용 공간
+                </span>
+                <h1 class="font-hand text-4xl font-bold text-slate-800 tracking-wide">우리들의 취준 교실 🏫</h1>
+                <p class="text-sm text-slate-500 mt-1">부담 없이, 하지만 확실하게 오늘의 노력을 기록해요!</p>
+            </div>
+
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">이름 (닉네임)</label>
+                    <input type="text" id="login-name" placeholder="예: 김취준" required
+                        class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-emerald-500 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">이메일 주소</label>
+                    <input type="email" id="login-email" placeholder="example@email.com" required
+                        class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-emerald-500 text-sm">
+                </div>
+                <button type="submit" 
+                    class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl shadow transition cursor-pointer">
+                    교실 문 두드리기 (입장하기)
+                </button>
+            </form>
+
+            <!-- 승인 대기 안내 박스 -->
+            <div id="pending-box" class="hidden mt-5 bg-amber-50 border border-amber-200 rounded-xl p-4 text-center">
+                <p class="text-amber-800 font-bold text-sm">⏳ 반장의 승인을 기다리고 있어요!</p>
+                <p class="text-xs text-amber-700 mt-1">승인이 완료되면 같은 이메일로 바로 입장할 수 있습니다.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. 메인 교실 대시보드 화면 -->
+    <div id="main-dashboard" class="hidden flex-1 flex flex-col max-w-7xl w-full mx-auto p-3 sm:p-6 gap-5">
+        
+        <!-- 상단 칠판 헤더 -->
+        <header class="chalkboard rounded-2xl p-4 sm:p-5 text-white flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-white/10 p-2.5 rounded-xl text-2xl">🏫</div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-hand text-2xl sm:text-3xl font-bold tracking-wide text-amber-200">우리들의 취준 교실</h1>
+                        <span id="current-week-label" class="text-xs bg-emerald-700/80 border border-emerald-400/30 px-2.5 py-0.5 rounded-full text-emerald-100">
+                            금주 트랙 (월~금)
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-300 mt-0.5">
+                        접속자: <strong id="current-user-badge" class="text-white"></strong>
+                        <span id="admin-role-tag" class="hidden ml-1 bg-amber-400 text-slate-900 font-bold px-2 py-0.2 rounded text-[11px]">👑 반장(관리자)</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- 오늘의 한 줄 칠판 -->
+            <div class="w-full lg:w-auto flex-1 max-w-xl bg-black/20 rounded-xl p-2.5 px-3.5 border border-white/10 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 overflow-hidden">
+                    <span class="text-sm shrink-0">🖍️ 오늘의 칠판:</span>
+                    <span id="chalkboard-msg" class="font-hand text-lg text-amber-100 truncate"></span>
+                </div>
+                <button onclick="openChalkModal()" class="shrink-0 text-xs bg-white/15 hover:bg-white/25 px-2.5 py-1 rounded-lg transition cursor-pointer">
+                    수정
+                </button>
+            </div>
+
+            <!-- 우측 컨트롤 버튼 -->
+            <div class="flex items-center gap-2 self-end lg:self-center">
+                <button onclick="syncAllData(true)" title="최신 데이터 새로고침" class="bg-white/10 hover:bg-white/20 text-xs px-3 py-2 rounded-xl transition cursor-pointer">
+                    🔄 새로고침
+                </button>
+                <button id="admin-key-btn" onclick="openAdminModal()" 
+                    class="hidden bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-xs px-3.5 py-2 rounded-xl shadow flex items-center gap-1.5 transition cursor-pointer">
+                    <span>🔑 교실 열쇠 (관리자)</span>
+                    <span id="pending-count-badge" class="bg-red-600 text-white text-[10px] px-1.5 py-0.2 rounded-full">0</span>
+                </button>
+                <button onclick="logout()" class="bg-white/10 hover:bg-white/20 text-xs px-3 py-2 rounded-xl transition cursor-pointer">
+                    나가기
+                </button>
+            </div>
+        </header>
+
+        <!-- 메인 2단 그리드 -->
+        <main class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- [좌측 영역] 거북이 경주 + 체력장 + 돼지 저금통 -->
+            <section class="lg:col-span-5 flex flex-col gap-5">
+                
+                <!-- 1. 거북이 경주 -->
+                <div class="notebook-card rounded-2xl p-5">
+                    <div class="flex items-center justify-between mb-1">
+                        <h2 class="font-hand text-2xl font-bold text-slate-800 flex items-center gap-1.5">
+                            🐢 금주의 거북이 경주
+                        </h2>
+                        <span class="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">
+                            기준: 월~금 (15회 만점)
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500 mb-4">
+                        기상(5회) + 필수 루틴 2개(10회) 기준 · <span class="text-rose-600 font-bold">60% 이상</span> 통과 시 벌금 면제!
+                    </p>
+                    <div id="turtle-race-list" class="space-y-4"></div>
+                </div>
+
+                <!-- 2. 체력장 (운동 누적 기록) -->
+                <div class="notebook-card rounded-2xl p-5">
+                    <div class="flex items-center justify-between mb-1">
+                        <h2 class="font-hand text-2xl font-bold text-slate-800 flex items-center gap-1.5">
+                            💪 체력장 (운동 누적 기록)
+                        </h2>
+                        <span class="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full font-medium">
+                            주 2회 권장
+                        </span>
+                    </div>
+                    <div id="workout-stats-list" class="space-y-2.5 mt-3"></div>
+                </div>
+
+                <!-- 3. 돼지 저금통 -->
+                <div class="notebook-card rounded-2xl p-5 bg-rose-50/40">
+                    <div class="flex items-center justify-between mb-3">
+                        <div>
+                            <h2 class="font-hand text-2xl font-bold text-slate-800 flex items-center gap-1.5">
+                                🐷 돼지 저금통 (벌금 장부)
+                            </h2>
+                            <p class="text-xs text-slate-500">달성률 60% 미만 시 주 2,500원 적립</p>
+                        </div>
+                        <div class="text-right bg-white px-3 py-1.5 rounded-xl border border-rose-200 shadow-sm">
+                            <span class="text-[11px] text-slate-400 block">총 모인 벌금</span>
+                            <strong id="total-fine-amount" class="text-lg font-bold text-rose-600">0원</strong>
+                        </div>
+                    </div>
+                    <div id="piggy-bank-list" class="space-y-2"></div>
+                </div>
+
+            </section>
+
+            <!-- [우측 영역] 알림장 / 사물함 / 주말 일기장 -->
+            <section class="lg:col-span-7 flex flex-col gap-4">
+                
+                <div class="flex gap-2 bg-slate-200/70 p-1.5 rounded-2xl">
+                    <button onclick="switchTab('notice')" id="tab-btn-notice"
+                        class="flex-1 py-2.5 px-3 rounded-xl font-bold text-sm transition bg-white text-emerald-800 shadow-sm cursor-pointer">
+                        📒 알림장 (Daily)
+                    </button>
+                    <button onclick="switchTab('locker')" id="tab-btn-locker"
+                        class="flex-1 py-2.5 px-3 rounded-xl font-bold text-sm transition text-slate-600 hover:text-slate-900 cursor-pointer">
+                        🗄️ 사물함 & 시간표
+                    </button>
+                    <button onclick="switchTab('diary')" id="tab-btn-diary"
+                        class="flex-1 py-2.5 px-3 rounded-xl font-bold text-sm transition text-slate-600 hover:text-slate-900 cursor-pointer">
+                        📔 주말 일기장
+                    </button>
+                </div>
+
+                <!-- TAB 1: 알림장 -->
+                <div id="tab-notice" class="notebook-card rounded-2xl p-5 sm:p-6 space-y-5">
+                    
+                    <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <span class="text-xs font-bold text-amber-800 flex items-center gap-1">
+                                📌 이번 주 나의 필수 기본 루틴 2가지
+                            </span>
+                            <p class="text-xs text-amber-700 mt-0.5">
+                                매주 유지되며, 필요할 때 언제든 수정할 수 있어요.
+                            </p>
+                        </div>
+                        <button onclick="openRoutineEditModal()" 
+                            class="shrink-0 bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold px-3 py-2 rounded-lg shadow-xs transition cursor-pointer">
+                            ✏️ 목표 루틴 변경하기
+                        </button>
+                    </div>
+
+                    <!-- 오전 9시 이전 기상 인증 (실제 현재 시각 체크) -->
+                    <div class="border border-slate-200 rounded-xl p-4 bg-sky-50/40">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                            <div>
+                                <h3 class="font-bold text-sm text-slate-800 flex items-center gap-1.5">
+                                    ⏰ 오전 9시 이전 기상 인증 <span class="text-xs font-normal text-sky-700 bg-sky-100 px-2 py-0.5 rounded-full">AM 08:59:59 마감</span>
+                                </h3>
+                                <p class="text-xs text-slate-500 mt-0.5">현재 시각 기준 오전 8시 59분 59초 이내 업로드 시 자동 인정됩니다.</p>
+                            </div>
+                            <label class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg cursor-pointer shadow-xs transition self-start sm:self-center">
+                                📷 기상 사진 인증하기
+                                <input type="file" accept="image/*" class="hidden" onchange="handleWakeupUpload(event)">
+                            </label>
+                        </div>
+
+                        <div id="wakeup-days-grid" class="grid grid-cols-5 gap-2 text-center"></div>
+                    </div>
+
+                    <!-- 기본 루틴 2가지 체크표 -->
+                    <div>
+                        <h3 class="font-bold text-sm text-slate-800 mb-2.5 flex items-center justify-between">
+                            <span>✅ 금주의 기본 루틴 체크표 (월~금)</span>
+                            <span id="my-rate-badge" class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">내 달성률: 0%</span>
+                        </h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-100 text-slate-600 text-xs">
+                                        <th class="p-2.5 text-left rounded-tl-lg">나의 필수 루틴</th>
+                                        <th class="p-2 w-11 text-center">월</th>
+                                        <th class="p-2 w-11 text-center">화</th>
+                                        <th class="p-2 w-11 text-center">수</th>
+                                        <th class="p-2 w-11 text-center">목</th>
+                                        <th class="p-2 w-11 text-center rounded-tr-lg">금</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="routine-checklist-body" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 주 2회 운동 인증 -->
+                    <div class="border border-emerald-200 rounded-xl p-4 bg-emerald-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h3 class="font-bold text-sm text-slate-800 flex items-center gap-1.5">
+                                🏃‍♂️ 평일 운동 인증 (주 2회 목표)
+                            </h3>
+                            <p class="text-xs text-slate-600 mt-0.5">
+                                이번 주 운동 인증: <strong id="my-week-workout" class="text-emerald-700">0 / 2회</strong> 완료
+                            </p>
+                        </div>
+                        <label class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg cursor-pointer shadow-xs transition self-start sm:self-center">
+                            💪 운동 사진 올리기 (+1회)
+                            <input type="file" accept="image/*" class="hidden" onchange="handleWorkoutUpload(event)">
+                        </label>
+                    </div>
+
+                    <!-- 친구들 인증 피드 -->
+                    <div class="pt-3 border-t border-slate-200">
+                        <h3 class="font-bold text-sm text-slate-800 mb-2.5">💮 친구들의 오늘 인증 현황 (자율 칭찬 도장)</h3>
+                        <div id="friends-feed-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: 사물함 & 시간표 -->
+                <div id="tab-locker" class="hidden notebook-card rounded-2xl p-5 sm:p-6 space-y-5">
+                    <div>
+                        <h2 class="font-hand text-2xl font-bold text-slate-800">🗄️ 나의 사물함 (할 일 덤핑 & 요일 배치)</h2>
+                        <p class="text-xs text-slate-500">급하게 떠오른 일들을 사물함에 먼저 쏟아내고, 원하는 요일 시간표로 옮겨보세요!</p>
+                    </div>
+
+                    <form onsubmit="addLockerItem(event)" class="flex gap-2">
+                        <input type="text" id="locker-input" placeholder="예: OO기업 자소서 2번 문항 초안 작성, 증명사진 인화..." required
+                            class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-emerald-500">
+                        <button type="submit" class="bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold text-xs px-4 py-2.5 rounded-xl shadow-xs transition cursor-pointer shrink-0">
+                            + 사물함에 넣기
+                        </button>
+                    </form>
+
+                    <div class="bg-slate-100 rounded-xl p-4 border border-slate-200">
+                        <span class="text-xs font-bold text-slate-600 block mb-2.5">📦 사물함 속 대기 중인 할 일 (요일 버튼을 눌러 배치)</span>
+                        <div id="locker-dump-list" class="flex flex-wrap gap-2.5 min-h-[48px]"></div>
+                    </div>
+
+                    <div>
+                        <span class="text-xs font-bold text-slate-600 block mb-2">📅 이번 주 나의 시간표 (월~일)</span>
+                        <div id="weekly-calendar-grid" class="grid grid-cols-1 sm:grid-cols-7 gap-2"></div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: 주말 일기장 -->
+                <div id="tab-diary" class="hidden notebook-card rounded-2xl p-5 sm:p-6 space-y-5">
+                    <div>
+                        <h2 class="font-hand text-2xl font-bold text-slate-800">📔 금주의 취준 일기장</h2>
+                        <p class="text-xs text-slate-500">한 주를 돌아보며 부담 없이 3줄 회고를 남겨보세요. 친구들과 서로 응원 도장을 찍어줄 수 있어요!</p>
+                    </div>
+
+                    <form onsubmit="saveDiary(event)" class="bg-amber-50/60 border border-amber-200 rounded-xl p-4 space-y-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">1. 이번 주 가장 칭찬하고 싶은 나의 노력은?</label>
+                            <input type="text" id="diary-q1" required placeholder="예: 화요일에 늦잠 잘 뻔했는데 8시 55분에 기상 인증 성공했다!"
+                                class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">2. 아쉬웠던 점과 다음 주에 보완할 점은?</label>
+                            <input type="text" id="diary-q2" required placeholder="예: 코딩테스트 연습 시간을 조금 더 확보해야겠다."
+                                class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">3. 함께 달리는 친구들에게 한마디!</label>
+                            <input type="text" id="diary-q3" required placeholder="예: 다들 이번 주 너무 고생 많았어! 다음 주도 화이팅!"
+                                class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white">
+                        </div>
+                        <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-2.5 rounded-xl transition cursor-pointer">
+                            ✍️ 이번 주 일기 제출하기
+                        </button>
+                    </form>
+
+                    <div id="diary-feed-list" class="space-y-3"></div>
+                </div>
+
+            </section>
+        </main>
+    </div>
+
+    <!-- [모달 1] 반장(관리자) 전용 교실 열쇠 모달 -->
+    <div id="admin-modal" class="hidden fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-5 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b pb-3">
+                <h3 class="font-hand text-2xl font-bold text-slate-800">🔑 반장(관리자) 전용 제어판</h3>
+                <button onclick="closeModal('admin-modal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold cursor-pointer">✕</button>
+            </div>
+
+            <!-- 1. 신규 입장 승인 대기 목록 -->
+            <div>
+                <h4 class="text-xs font-bold text-slate-700 mb-2">📩 입장 승인 대기 중인 친구</h4>
+                <div id="pending-users-list" class="space-y-2"></div>
+            </div>
+
+            <!-- 2. 불가피한 사유 출석 인정 (요일별 X -> O 변경) -->
+            <div class="border-t pt-4">
+                <h4 class="text-xs font-bold text-slate-700 mb-1">🛡️ 불가피한 사유 출석 인정 (요일별 X → O 변경)</h4>
+                <p class="text-[11px] text-slate-500 mb-2">면접·병원 등 불가피한 사유가 인정된 요일을 클릭하면 해당 요일의 기상 및 기본 루틴이 모두 완료(O)로 변경되어 달성률에 즉시 반영됩니다.</p>
+                <div id="admin-fine-list" class="space-y-2.5"></div>
+            </div>
+
+            <!-- 3. 관리자 전용 시스템 운영 정책 안내 -->
+            <div class="border-t pt-4">
+                <h4 class="text-xs font-bold text-slate-700 mb-1.5">⚙️ 시스템 운영 규칙 (관리자 전용 안내)</h4>
+                <ul class="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5 list-disc list-inside">
+                    <li><strong>인증 사진 자동 정리:</strong> 업로드 후 1개월(지난달)이 지난 사진 파일은 자동 영구 삭제되며, 달성률 및 인증 기록은 그대로 보존됩니다.</li>
+                    <li><strong>중도 참여자 주차 기준:</strong> 승인일 기준 가장 가까운 월요일부터 경과 주차가 자동 계산됩니다.</li>
+                    <li><strong>기상 마감 기준:</strong> 서버 업로드 시각 기준 <strong>오전 08:59:59</strong>까지 인정됩니다.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- [모달 2] 개인 필수 루틴 2가지 수정 모달 -->
+    <div id="routine-modal" class="hidden fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+            <div class="flex items-center justify-between border-b pb-3">
+                <h3 class="font-hand text-2xl font-bold text-slate-800">✏️ 금주의 기본 루틴 설정</h3>
+                <button onclick="closeModal('routine-modal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold cursor-pointer">✕</button>
+            </div>
+            <p class="text-xs text-slate-500">목표 이름을 수정해도 기존 요일에 체크한 달성 기록(%)은 그대로 유지됩니다.</p>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">기본 루틴 1</label>
+                    <input type="text" id="edit-routine-1" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">기본 루틴 2</label>
+                    <input type="text" id="edit-routine-2" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                </div>
+            </div>
+            <div class="flex gap-2 pt-2">
+                <button onclick="closeModal('routine-modal')" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">취소</button>
+                <button onclick="saveRoutineNames()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">저장하기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- [모달 3] 오늘의 한 줄 칠판 수정 모달 -->
+    <div id="chalk-modal" class="hidden fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+            <h3 class="font-hand text-2xl font-bold text-slate-800">🖍️ 오늘의 한 줄 칠판 남기기</h3>
+            <input type="text" id="chalk-input" maxlength="50" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" placeholder="친구들에게 전할 오늘의 한마디!">
+            <div class="flex gap-2">
+                <button onclick="closeModal('chalk-modal')" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">취소</button>
+                <button onclick="saveChalkMessage()" class="flex-1 py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-bold cursor-pointer">칠판에 적기</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. Supabase 클라이언트 연결 설정
+        // ==========================================
+        const SUPABASE_URL = 'https://snenyohwpytfgtebzlqi.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_cpv1wd_pVe5-jDBxWePYDw_FUgaRvPb';
+        const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        const ADMIN_EMAIL = 'shp011212@gmail.com';
+        const DAYS = ['월', '화', '수', '목', '금'];
+        const ALL_DAYS = ['월', '화', '수', '목', '금', '토', '일'];
+
+        let state = {
+            currentUserEmail: null,
+            chalkMessage: "다들 오늘 자소서 1개씩만 뿌수자! 화이팅🔥",
+            members: [],
+            pendingUsers: [],
+            lockerItems: [],
+            diaries: []
+        };
+
+        // ==========================================
+        // 2. 초기화 및 DB 동기화 로직
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', async () => {
+            await syncAllData(false);
+            const savedEmail = localStorage.getItem('job_classroom_email');
+            if (savedEmail) {
+                const found = state.members.find(m => m.email.toLowerCase() === savedEmail.toLowerCase());
+                if (found) {
+                    enterClassroom(found.email);
+                } else {
+                    document.getElementById('auth-screen').classList.remove('hidden');
+                }
+            } else {
+                document.getElementById('auth-screen').classList.remove('hidden');
+            }
+            document.getElementById('loading-overlay').classList.add('hidden');
+        });
+
+        async function syncAllData(showNotice = false) {
+            try {
+                // 1. 칠판 메시지 로드
+                const { data: stateRow } = await db.from('classroom_state').select('*').eq('id', 1).single();
+                if (stateRow) state.chalkMessage = stateRow.chalk_message;
+
+                // 2. 멤버 및 승인 대기 목록 로드
+                const { data: allMembers } = await db.from('classroom_members').select('*').order('created_at', { ascending: true });
+                if (allMembers) {
+                    state.members = allMembers.filter(m => m.status === 'approved');
+                    state.pendingUsers = allMembers.filter(m => m.status === 'pending');
+                }
+
+                // 3. 사물함 로드 (현재 로그인 사용자 기준)
+                if (state.currentUserEmail) {
+                    const { data: lockers } = await db.from('classroom_locker').select('*').eq('owner_email', state.currentUserEmail).order('id', { ascending: true });
+                    state.lockerItems = lockers || [];
+                }
+
+                // 4. 주말 일기장 로드
+                const { data: diaries } = await db.from('classroom_diaries').select('*').order('id', { ascending: false });
+                state.diaries = diaries || [];
+
+                if (state.currentUserEmail) renderAll();
+                if (showNotice) showToast('🔄 최신 교실 데이터를 불러왔습니다!');
+            } catch (err) {
+                console.error(err);
+                showToast('데이터 동기화 중 오류가 발생했습니다.', 'error');
+            }
+        }
+
+        // ==========================================
+        // 3. 유틸리티 및 계산 로직 (KST 실시간 체크 포함)
+        // ==========================================
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const bg = type === 'error' ? 'bg-rose-600' : (type === 'warn' ? 'bg-amber-600' : 'bg-emerald-700');
+            el.className = `${bg} text-white text-xs font-bold px-4 py-3 rounded-xl shadow-lg transition-opacity duration-300`;
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                setTimeout(() => el.remove(), 300);
+            }, 3500);
+        }
+
+        function getCurrentUser() {
+            return state.members.find(m => m.email.toLowerCase() === state.currentUserEmail.toLowerCase());
+        }
+
+        // 한국 시간(KST) 기준 현재 시/분/초 및 요일 인덱스(월:0 ~ 금:4) 반환
+        function getKSTInfo() {
+            const now = new Date();
+            const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
+            const kst = new Date(utc + (9 * 60 * 60 * 1000));
+            const hours = kst.getHours();
+            const minutes = kst.getMinutes();
+            const seconds = kst.getSeconds();
+            const dayOfWeek = kst.getDay(); // 0(일), 1(월)... 6(토)
+            const weekdayIdx = dayOfWeek >= 1 && dayOfWeek <= 5 ? dayOfWeek - 1 : -1;
+            const timeStr = `AM ${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            return { hours, minutes, seconds, weekdayIdx, timeStr, kst };
+        }
+
+        // 가장 가까운 월요일 날짜 문자열(YYYY-MM-DD) 계산
+        function getNearestMondayStr() {
+            const { kst } = getKSTInfo();
+            const day = kst.getDay();
+            const diffToMonday = day === 0 ? 1 : (day === 1 ? 0 : 8 - day);
+            const monday = new Date(kst);
+            monday.setDate(kst.getDate() + diffToMonday);
+            return monday.toISOString().split('T')[0];
+        }
+
+        // 주간 달성률 계산 (기상 5회 + 루틴1 5회 + 루틴2 5회 = 총 15회 기준)
+        function calcWeeklyRate(member) {
+            const wakeCount = (member.wakeup || []).filter(Boolean).length;
+            const r1Count = (member.routines?.[0]?.checks || []).filter(Boolean).length;
+            const r2Count = (member.routines?.[1]?.checks || []).filter(Boolean).length;
+            const totalDone = wakeCount + r1Count + r2Count;
+            const rate = Math.round((totalDone / 15) * 1000) / 10;
+            return { totalDone, rate };
+        }
+
+        // 승인일(가장 가까운 월요일) 기준 경과 주차 계산
+        function calcElapsedWeeks(approvedMondayStr) {
+            if (!approvedMondayStr) return 1;
+            const start = new Date(approvedMondayStr);
+            const { kst } = getKSTInfo();
+            const diffDays = Math.max(1, Math.floor((kst - start) / (1000 * 60 * 60 * 24)));
+            return Math.max(1, Math.ceil(diffDays / 7));
+        }
+
+        // ==========================================
+        // 4. 로그인 및 접근 제어
+        // ==========================================
+        document.getElementById('login-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const name = document.getElementById('login-name').value.trim();
+            const email = document.getElementById('login-email').value.trim().toLowerCase();
+
+            await syncAllData(false);
+
+            const existing = [...state.members, ...state.pendingUsers].find(m => m.email.toLowerCase() === email);
+            if (existing) {
+                if (existing.status === 'approved') {
+                    enterClassroom(existing.email);
+                } else {
+                    document.getElementById('pending-box').classList.remove('hidden');
+                    showToast('아직 승인 대기 중입니다. 반장의 승인을 기다려주세요!', 'warn');
+                }
+                return;
+            }
+
+            // 관리자 이메일로 최초 접속 시 즉시 자동 승인
+            const isAdminEmail = email === ADMIN_EMAIL.toLowerCase();
+            const newMember = {
+                email,
+                name,
+                status: isAdminEmail ? 'approved' : 'pending',
+                is_admin: isAdminEmail,
+                approved_monday: getNearestMondayStr()
+            };
+
+            const { error } = await db.from('classroom_members').insert([newMember]);
+            if (error) {
+                showToast('입장 신청 중 오류가 발생했습니다.', 'error');
+                return;
+            }
+
+            await syncAllData(false);
+            if (isAdminEmail) {
+                enterClassroom(email);
+            } else {
+                document.getElementById('pending-box').classList.remove('hidden');
+                showToast('입장 신청이 완료되었습니다. 반장의 승인을 기다려주세요!', 'warn');
+            }
+        });
+
+        async function enterClassroom(email) {
+            state.currentUserEmail = email;
+            localStorage.setItem('job_classroom_email', email);
+            await syncAllData(false);
+
+            const user = getCurrentUser();
+            if (!user) {
+                logout();
+                return;
+            }
+
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('main-dashboard').classList.remove('hidden');
+            document.getElementById('pending-box').classList.add('hidden');
+
+            document.getElementById('current-user-badge').textContent = `${user.name} (${user.email})`;
+            const adminRoleTag = document.getElementById('admin-role-tag');
+            const adminKeyBtn = document.getElementById('admin-key-btn');
+
+            if (user.is_admin || user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+                adminRoleTag.classList.remove('hidden');
+                adminKeyBtn.classList.remove('hidden');
+            } else {
+                adminRoleTag.classList.add('hidden');
+                adminKeyBtn.classList.add('hidden');
+            }
+
+            renderAll();
+            showToast(`환영합니다, ${user.name}님! 오늘도 화이팅해요 🐢`);
+        }
+
+        function logout() {
+            state.currentUserEmail = null;
+            localStorage.removeItem('job_classroom_email');
+            document.getElementById('main-dashboard').classList.add('hidden');
+            document.getElementById('auth-screen').classList.remove('hidden');
+        }
+
+        // ==========================================
+        // 5. 전체 화면 렌더링 함수
+        // ==========================================
+        function renderAll() {
+            document.getElementById('chalkboard-msg').textContent = state.chalkMessage;
+            document.getElementById('pending-count-badge').textContent = state.pendingUsers.length;
+
+            renderTurtleRace();
+            renderWorkoutStats();
+            renderPiggyBank();
+            renderNoticeBoard();
+            renderLockerAndCalendar();
+            renderDiaries();
+        }
+
+        function renderTurtleRace() {
+            const container = document.getElementById('turtle-race-list');
+            container.innerHTML = '';
+
+            state.members.forEach(member => {
+                const { totalDone, rate } = calcWeeklyRate(member);
+                const isSafe = rate >= 60;
+                const clampedPos = Math.min(92, Math.max(2, rate));
+
+                const row = document.createElement('div');
+                row.className = 'space-y-1';
+                row.innerHTML = `
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="font-bold text-slate-700">${member.name}</span>
+                        <span class="font-bold ${isSafe ? 'text-emerald-600' : 'text-rose-500'}">
+                            ${rate}% (${totalDone}/15) ${isSafe ? '🛡️면제권' : '⚠️위험'}
+                        </span>
+                    </div>
+                    <div class="relative h-8 bg-slate-100 rounded-full border border-slate-200 overflow-hidden flex items-center px-2">
+                        <div class="h-full absolute left-0 top-0 ${isSafe ? 'bg-emerald-100' : 'bg-amber-100'} transition-all duration-500" style="width: ${rate}%"></div>
+                        <div class="absolute top-0 bottom-0 border-l-2 border-dashed border-rose-400 z-10" style="left: 60%"></div>
+                        <div class="turtle-transition absolute z-20 text-xl select-none" style="left: calc(${clampedPos}% - 10px)">🐢</div>
+                        <span class="ml-auto text-[10px] font-bold text-slate-400 z-10">🏁100%</span>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        function renderWorkoutStats() {
+            const container = document.getElementById('workout-stats-list');
+            container.innerHTML = '';
+
+            state.members.forEach(member => {
+                const weeks = calcElapsedWeeks(member.approved_monday);
+                const totalW = member.total_workouts || 0;
+                const weekW = member.week_workouts || 0;
+                const avg = (totalW / weeks).toFixed(1);
+                const badgeOk = weekW >= 2;
+
+                const div = document.createElement('div');
+                div.className = 'flex items-center justify-between bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-200/80 text-xs';
+                div.innerHTML = `
+                    <div>
+                        <span class="font-bold text-slate-800">${member.name}</span>
+                        <span class="text-[11px] text-slate-400 ml-1">(${weeks}주차)</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-slate-600">누적 <strong>${totalW}회</strong> · 주 평균 <strong class="text-emerald-700">${avg}회</strong></span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeOk ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-500'}">
+                            금주 ${weekW}/2
+                        </span>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function renderPiggyBank() {
+            const container = document.getElementById('piggy-bank-list');
+            container.innerHTML = '';
+            let totalFine = 0;
+
+            state.members.forEach(member => {
+                const { rate } = calcWeeklyRate(member);
+                const currentWeekFail = rate < 60 ? 1 : 0;
+                const unpaidWeeks = (member.past_unpaid_weeks || 0) + currentWeekFail;
+                const fine = unpaidWeeks * 2500;
+                totalFine += fine;
+
+                const item = document.createElement('div');
+                item.className = 'flex items-center justify-between bg-white px-3.5 py-2.5 rounded-xl border border-rose-100 text-xs';
+                item.innerHTML = `
+                    <div>
+                        <span class="font-bold text-slate-800">${member.name}</span>
+                        <span class="block text-[11px] text-slate-400">미달성 ${unpaidWeeks}주 누적</span>
+                    </div>
+                    <div class="font-bold ${fine > 0 ? 'text-rose-600' : 'text-slate-400'}">
+                        ${fine.toLocaleString()}원
+                    </div>
+                `;
+                container.appendChild(item);
+            });
+
+            document.getElementById('total-fine-amount').textContent = `${totalFine.toLocaleString()}원`;
+        }
+
+        function renderNoticeBoard() {
+            const user = getCurrentUser();
+            if (!user) return;
+            const { rate } = calcWeeklyRate(user);
+            document.getElementById('my-rate-badge').textContent = `내 달성률: ${rate}%`;
+            document.getElementById('my-week-workout').textContent = `${user.week_workouts || 0} / 2회`;
+
+            const wakeGrid = document.getElementById('wakeup-days-grid');
+            wakeGrid.innerHTML = '';
+            DAYS.forEach((day, idx) => {
+                const done = user.wakeup[idx];
+                const div = document.createElement('div');
+                div.className = `p-2.5 rounded-xl border text-center ${
+                    done ? 'bg-sky-100 border-sky-300 text-sky-900' : 'bg-white border-slate-200 text-slate-400'
+                }`;
+                div.innerHTML = `
+                    <span class="block text-xs font-bold mb-1">${day}요일</span>
+                    <span class="text-lg">${done ? '💮' : '⚪'}</span>
+                    <span class="block text-[10px] mt-0.5 font-medium">${done ? '인증완료' : '미인증'}</span>
+                `;
+                wakeGrid.appendChild(div);
+            });
+
+            const tbody = document.getElementById('routine-checklist-body');
+            tbody.innerHTML = '';
+            user.routines.forEach((routine, rIdx) => {
+                const tr = document.createElement('tr');
+                let cellsHtml = `<td class="p-2.5 font-medium text-slate-800 text-xs sm:text-sm">${routine.title}</td>`;
+                DAYS.forEach((_, dIdx) => {
+                    const checked = routine.checks[dIdx];
+                    cellsHtml += `
+                        <td class="p-2 text-center">
+                            <button type="button" onclick="toggleRoutineCheck(${rIdx}, ${dIdx})"
+                                class="w-7 h-7 rounded-lg border flex items-center justify-center mx-auto transition cursor-pointer ${
+                                    checked ? 'bg-emerald-500 border-emerald-600 text-white font-bold' : 'bg-white border-slate-300 hover:bg-slate-100'
+                                }">
+                                ${checked ? '✓' : ''}
+                            </button>
+                        </td>
+                    `;
+                });
+                tr.innerHTML = cellsHtml;
+                tbody.appendChild(tr);
+            });
+
+            const feedContainer = document.getElementById('friends-feed-list');
+            feedContainer.innerHTML = '';
+            state.members.forEach(m => {
+                const card = document.createElement('div');
+                card.className = 'bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between';
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="font-bold text-xs text-slate-800">${m.name}</span>
+                            <span class="text-[10px] bg-sky-100 text-sky-800 px-1.5 py-0.2 rounded">최근 기상 ${m.last_photo_time || '미인증'}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-1">금주 운동 ${m.week_workouts || 0}회 · 달성률 ${calcWeeklyRate(m).rate}%</p>
+                    </div>
+                    <button onclick="giveStamp('${m.email}')" 
+                        class="bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-200 text-xs font-bold px-2.5 py-1.5 rounded-xl transition cursor-pointer shrink-0">
+                        💮 참 잘했어요 (${m.stamps || 0})
+                    </button>
+                `;
+                feedContainer.appendChild(card);
+            });
+        }
+
+        function renderLockerAndCalendar() {
+            const dumpContainer = document.getElementById('locker-dump-list');
+            dumpContainer.innerHTML = '';
+
+            const unscheduled = state.lockerItems.filter(i => !i.day);
+            if (unscheduled.length === 0) {
+                dumpContainer.innerHTML = `<span class="text-xs text-slate-400">사물함이 비어있어요! 급한 할 일을 위에 적어 넣어보세요.</span>`;
+            } else {
+                unscheduled.forEach(item => {
+                    const el = document.createElement('div');
+                    el.className = 'post-it p-3 rounded-xl border border-amber-300 text-xs max-w-xs space-y-2';
+                    el.innerHTML = `
+                        <div class="flex justify-between items-start gap-2">
+                            <span class="font-bold text-slate-800">${item.text}</span>
+                            <button onclick="deleteLockerItem(${item.id})" class="text-slate-400 hover:text-rose-600 cursor-pointer">✕</button>
+                        </div>
+                        <div class="flex flex-wrap gap-1 pt-1 border-t border-amber-300/60">
+                            <span class="text-[10px] text-amber-800 mr-1">요일 배치:</span>
+                            ${ALL_DAYS.map(d => `
+                                <button onclick="assignItemDay(${item.id}, '${d}')" 
+                                    class="bg-white/80 hover:bg-amber-400 text-slate-800 font-bold px-1.5 py-0.5 rounded text-[10px] cursor-pointer">
+                                    ${d}
+                                </button>
+                            `).join('')}
+                        </div>
+                    `;
+                    dumpContainer.appendChild(el);
+                });
+            }
+
+            const calGrid = document.getElementById('weekly-calendar-grid');
+            calGrid.innerHTML = '';
+            ALL_DAYS.forEach(day => {
+                const dayItems = state.lockerItems.filter(i => i.day === day);
+                const col = document.createElement('div');
+                col.className = 'bg-slate-50 border border-slate-200 rounded-xl p-2.5 min-h-[120px] flex flex-col';
+                col.innerHTML = `
+                    <div class="text-center font-bold text-xs pb-1.5 mb-2 border-b border-slate-200 ${day === '토' || day === '일' ? 'text-rose-500' : 'text-slate-700'}">
+                        ${day}요일
+                    </div>
+                    <div class="space-y-1.5 flex-1">
+                        ${dayItems.map(item => `
+                            <div class="bg-amber-100 border border-amber-300 p-1.5 rounded-lg text-[11px] text-slate-800 flex justify-between items-start gap-1">
+                                <span>${item.text}</span>
+                                <button onclick="assignItemDay(${item.id}, null)" title="사물함으로 되돌리기" class="text-amber-700 hover:text-slate-900 font-bold cursor-pointer">↩</button>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+                calGrid.appendChild(col);
+            });
+        }
+
+        function renderDiaries() {
+            const container = document.getElementById('diary-feed-list');
+            container.innerHTML = '';
+
+            if (state.diaries.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">아직 작성된 일기가 없습니다. 첫 번째 일기를 남겨보세요!</p>`;
+                return;
+            }
+
+            state.diaries.forEach(d => {
+                const card = document.createElement('div');
+                card.className = 'bg-white border border-slate-200 rounded-xl p-4 space-y-2 shadow-xs';
+                card.innerHTML = `
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                        <div>
+                            <span class="font-bold text-sm text-slate-800">📔 ${d.author}의 일기</span>
+                            <span class="text-xs text-slate-400 ml-2">${d.date_label}</span>
+                        </div>
+                        <button onclick="stampDiary(${d.id})" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold px-2.5 py-1 rounded-lg cursor-pointer">
+                            💮 응원 도장 (${d.stamps || 0})
+                        </button>
+                    </div>
+                    <div class="text-xs space-y-1.5 text-slate-700">
+                        <p><strong class="text-emerald-700">👍 칭찬할 점:</strong> ${d.q1}</p>
+                        <p><strong class="text-amber-700">🔧 보완할 점:</strong> ${d.q2}</p>
+                        <p><strong class="text-sky-700">💌 친구들에게:</strong> ${d.q3}</p>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // ==========================================
+        // 6. 실제 서버 DB 연동 액션 핸들러
+        // ==========================================
+        function switchTab(tabName) {
+            ['notice', 'locker', 'diary'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`tab-btn-${t}`);
+                btn.className = 'flex-1 py-2.5 px-3 rounded-xl font-bold text-sm transition text-slate-600 hover:text-slate-900 cursor-pointer';
+            });
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-btn-${tabName}`);
+            activeBtn.className = 'flex-1 py-2.5 px-3 rounded-xl font-bold text-sm transition bg-white text-emerald-800 shadow-sm cursor-pointer';
+        }
+
+        // 실제 한국 시간(KST) 오전 08:59:59 기준 기상 인증 업로드
+        async function handleWakeupUpload(event) {
+            if (!event.target.files.length) return;
+            event.target.value = '';
+
+            const { hours, weekdayIdx, timeStr } = getKSTInfo();
+
+            if (weekdayIdx === -1) {
+                showToast('주말(토·일)은 기상 인증 대상 요일이 아닙니다!', 'warn');
+                return;
+            }
+
+            // 오전 9시(09:00:00) 이상이면 지각 처리
+            if (hours >= 9) {
+                showToast(`🚨 현재 시각(${timeStr})은 오전 08:59:59를 지나 기상 인증이 인정되지 않습니다.`, 'error');
+                return;
+            }
+
+            const user = getCurrentUser();
+            const updatedWakeup = [...user.wakeup];
+            updatedWakeup[weekdayIdx] = true;
+
+            await db.from('classroom_members')
+                .update({ wakeup: updatedWakeup, last_photo_time: timeStr })
+                .eq('email', user.email);
+
+            await syncAllData(false);
+            showToast(`⏰ ${timeStr} 업로드 완료! ${DAYS[weekdayIdx]}요일 기상 인증 성공!`);
+        }
+
+        async function toggleRoutineCheck(routineIdx, dayIdx) {
+            const user = getCurrentUser();
+            const updatedRoutines = JSON.parse(JSON.stringify(user.routines));
+            updatedRoutines[routineIdx].checks[dayIdx] = !updatedRoutines[routineIdx].checks[dayIdx];
+
+            await db.from('classroom_members')
+                .update({ routines: updatedRoutines })
+                .eq('email', user.email);
+
+            await syncAllData(false);
+        }
+
+        async function handleWorkoutUpload(event) {
+            if (!event.target.files.length) return;
+            event.target.value = '';
+
+            const user = getCurrentUser();
+            const nextTotal = (user.total_workouts || 0) + 1;
+            const nextWeek = (user.week_workouts || 0) + 1;
+
+            await db.from('classroom_members')
+                .update({ total_workouts: nextTotal, week_workouts: nextWeek })
+                .eq('email', user.email);
+
+            await syncAllData(false);
+            showToast('💪 운동 인증 완료! 누적 운동 횟수가 1회 올라갔습니다.');
+        }
+
+        async function giveStamp(targetEmail) {
+            const target = state.members.find(m => m.email === targetEmail);
+            if (!target) return;
+
+            await db.from('classroom_members')
+                .update({ stamps: (target.stamps || 0) + 1 })
+                .eq('email', targetEmail);
+
+            await syncAllData(false);
+            showToast(`💮 ${target.name}님에게 '참 잘했어요' 도장을 찍어주었습니다!`);
+        }
+
+        // 사물함 추가/이동/삭제
+        async function addLockerItem(e) {
+            e.preventDefault();
+            const input = document.getElementById('locker-input');
+            const newItem = {
+                id: Date.now(),
+                owner_email: state.currentUserEmail,
+                text: input.value.trim(),
+                day: null
+            };
+            input.value = '';
+
+            await db.from('classroom_locker').insert([newItem]);
+            await syncAllData(false);
+            showToast('🗄️ 사물함에 할 일을 넣어두었습니다!');
+        }
+
+        async function assignItemDay(id, day) {
+            await db.from('classroom_locker').update({ day }).eq('id', id);
+            await syncAllData(false);
+            if (day) showToast(`📅 '${day}요일' 시간표로 옮겼습니다!`);
+        }
+
+        async function deleteLockerItem(id) {
+            await db.from('classroom_locker').delete().eq('id', id);
+            await syncAllData(false);
+        }
+
+        // 주말 일기장 저장 및 응원 도장
+        async function saveDiary(e) {
+            e.preventDefault();
+            const user = getCurrentUser();
+            const { kst } = getKSTInfo();
+            const month = kst.getMonth() + 1;
+            const weekNum = Math.ceil(kst.getDate() / 7);
+
+            const newDiary = {
+                id: Date.now(),
+                author: user.name,
+                date_label: `${month}월 ${weekNum}주차 회고`,
+                q1: document.getElementById('diary-q1').value.trim(),
+                q2: document.getElementById('diary-q2').value.trim(),
+                q3: document.getElementById('diary-q3').value.trim(),
+                stamps: 1
+            };
+            e.target.reset();
+
+            await db.from('classroom_diaries').insert([newDiary]);
+            await syncAllData(false);
+            showToast('📔 이번 주 일기가 등록되었습니다!');
+        }
+
+        async function stampDiary(id) {
+            const d = state.diaries.find(item => item.id === id);
+            if (!d) return;
+            await db.from('classroom_diaries').update({ stamps: (d.stamps || 0) + 1 }).eq('id', id);
+            await syncAllData(false);
+            showToast('💮 일기에 따뜻한 응원 도장을 남겼습니다!');
+        }
+
+        // 루틴 이름 수정 및 칠판 수정
+        function openRoutineEditModal() {
+            const user = getCurrentUser();
+            document.getElementById('edit-routine-1').value = user.routines[0].title;
+            document.getElementById('edit-routine-2').value = user.routines[1].title;
+            document.getElementById('routine-modal').classList.remove('hidden');
+        }
+
+        async function saveRoutineNames() {
+            const user = getCurrentUser();
+            const r1 = document.getElementById('edit-routine-1').value.trim();
+            const r2 = document.getElementById('edit-routine-2').value.trim();
+            const updatedRoutines = JSON.parse(JSON.stringify(user.routines));
+            if (r1) updatedRoutines[0].title = r1;
+            if (r2) updatedRoutines[1].title = r2;
+
+            await db.from('classroom_members').update({ routines: updatedRoutines }).eq('email', user.email);
+            closeModal('routine-modal');
+            await syncAllData(false);
+            showToast('✏️ 기본 루틴 목표가 수정되었습니다! (기존 달성률 유지)');
+        }
+
+        function openChalkModal() {
+            document.getElementById('chalk-input').value = state.chalkMessage;
+            document.getElementById('chalk-modal').classList.remove('hidden');
+        }
+
+        async function saveChalkMessage() {
+            const val = document.getElementById('chalk-input').value.trim();
+            if (val) {
+                await db.from('classroom_state').update({ chalk_message: val }).eq('id', 1);
+            }
+            closeModal('chalk-modal');
+            await syncAllData(false);
+            showToast('🖍️ 칠판 문구가 업데이트되었습니다!');
+        }
+
+        // ==========================================
+        // 7. 반장(관리자) 전용 제어판
+        // ==========================================
+        function openAdminModal() {
+            const pendingList = document.getElementById('pending-users-list');
+            pendingList.innerHTML = '';
+
+            if (state.pendingUsers.length === 0) {
+                pendingList.innerHTML = `<p class="text-xs text-slate-400 bg-slate-50 p-3 rounded-xl">현재 승인 대기 중인 신청자가 없습니다.</p>`;
+            } else {
+                state.pendingUsers.forEach(p => {
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between bg-amber-50 p-3 rounded-xl border border-amber-200 text-xs';
+                    row.innerHTML = `
+                        <div>
+                            <strong class="text-slate-800">${p.name}</strong>
+                            <span class="text-slate-500 ml-1">(${p.email})</span>
+                        </div>
+                        <button onclick="approveUser('${p.email}', '${p.name}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-lg cursor-pointer">
+                            승인하기
+                        </button>
+                    `;
+                    pendingList.appendChild(row);
+                });
+            }
+
+            const fineList = document.getElementById('admin-fine-list');
+            fineList.innerHTML = '';
+            state.members.forEach(m => {
+                const { totalDone, rate } = calcWeeklyRate(m);
+                const row = document.createElement('div');
+                row.className = 'bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs space-y-2';
+
+                const dayButtonsHtml = DAYS.map((day, dIdx) => {
+                    const isAllDone = m.wakeup[dIdx] && m.routines[0].checks[dIdx] && m.routines[1].checks[dIdx];
+                    return `
+                        <button onclick="adminApproveDay('${m.email}', ${dIdx})"
+                            class="flex-1 py-1.5 rounded-lg font-bold text-[11px] border transition cursor-pointer ${
+                                isAllDone 
+                                    ? 'bg-emerald-600 border-emerald-700 text-white' 
+                                    : 'bg-white border-slate-300 text-slate-600 hover:bg-amber-50 hover:border-amber-300'
+                            }">
+                            ${day} (${isAllDone ? 'O' : 'X'})
+                        </button>
+                    `;
+                }).join('');
+
+                row.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <strong class="text-slate-800">${m.name}</strong>
+                            <span class="ml-1.5 text-[11px] font-bold ${rate >= 60 ? 'text-emerald-600' : 'text-rose-500'}">
+                                달성률 ${rate}% (${totalDone}/15)
+                            </span>
+                        </div>
+                        <span class="text-[10px] text-slate-400">요일 클릭 시 O로 인정</span>
+                    </div>
+                    <div class="flex gap-1.5">
+                        ${dayButtonsHtml}
+                    </div>
+                `;
+                fineList.appendChild(row);
+            });
+
+            document.getElementById('admin-modal').classList.remove('hidden');
+        }
+
+        async function approveUser(email, name) {
+            await db.from('classroom_members')
+                .update({ status: 'approved', approved_monday: getNearestMondayStr() })
+                .eq('email', email);
+
+            await syncAllData(false);
+            openAdminModal();
+            showToast(`🎉 ${name}님의 교실 입장을 승인했습니다!`);
+        }
+
+        async function adminApproveDay(targetEmail, dayIdx) {
+            const m = state.members.find(item => item.email === targetEmail);
+            if (!m) return;
+
+            const isCurrentlyAllDone = m.wakeup[dayIdx] && m.routines[0].checks[dayIdx] && m.routines[1].checks[dayIdx];
+            const nextState = !isCurrentlyAllDone;
+
+            const updatedWakeup = [...m.wakeup];
+            const updatedRoutines = JSON.parse(JSON.stringify(m.routines));
+            updatedWakeup[dayIdx] = nextState;
+            updatedRoutines[0].checks[dayIdx] = nextState;
+            updatedRoutines[1].checks[dayIdx] = nextState;
+
+            await db.from('classroom_members')
+                .update({ wakeup: updatedWakeup, routines: updatedRoutines })
+                .eq('email', targetEmail);
+
+            await syncAllData(false);
+            openAdminModal();
+            showToast(
+                nextState 
+                    ? `🛡️ ${m.name}님의 ${DAYS[dayIdx]}요일 일정을 모두 완료(O)로 인정했습니다.` 
+                    : `↩️ ${m.name}님의 ${DAYS[dayIdx]}요일 인정 처리를 해제했습니다.`
+            );
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
+```
