@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -98,45 +97,45 @@
     <div id="main-dashboard" class="hidden flex-1 flex flex-col max-w-7xl w-full mx-auto p-3 sm:p-6 gap-5">
         
         <!-- 상단 칠판 헤더 -->
-        <header class="chalkboard rounded-2xl p-4 sm:p-5 text-white flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
-            <div class="flex items-center gap-3">
-                <div class="bg-white/10 p-2.5 rounded-xl text-2xl">🏫</div>
+        <header class="chalkboard rounded-2xl p-4 sm:p-5 text-white flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4">
+            <div class="flex items-center gap-3 shrink-0">
+                <div class="bg-white/10 p-2.5 rounded-xl text-2xl shrink-0">🏫</div>
                 <div>
-                    <div class="flex items-center gap-2">
-                        <h1 class="font-hand text-2xl sm:text-3xl font-bold tracking-wide text-amber-200">우리들의 취준 교실</h1>
-                        <span id="current-week-label" class="text-xs bg-emerald-700/80 border border-emerald-400/30 px-2.5 py-0.5 rounded-full text-emerald-100">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h1 class="font-hand text-2xl sm:text-3xl font-bold tracking-wide text-amber-200 whitespace-nowrap">우리들의 취준 교실</h1>
+                        <span id="current-week-label" class="text-xs bg-emerald-700/80 border border-emerald-400/30 px-2.5 py-0.5 rounded-full text-emerald-100 whitespace-nowrap">
                             금주 트랙 (월~금)
                         </span>
                     </div>
-                    <p class="text-xs text-slate-300 mt-0.5">
-                        접속자: <strong id="current-user-badge" class="text-white"></strong>
-                        <span id="admin-role-tag" class="hidden ml-1 bg-amber-400 text-slate-900 font-bold px-2 py-0.2 rounded text-[11px]">👑 반장(관리자)</span>
+                    <p class="text-xs text-slate-300 mt-1 flex flex-wrap items-center gap-1.5">
+                        <span>접속자: <strong id="current-user-badge" class="text-white"></strong></span>
+                        <span id="admin-role-tag" class="hidden bg-amber-400 text-slate-900 font-bold px-2 py-0.5 rounded text-[11px] whitespace-nowrap">👑 반장(관리자)</span>
                     </p>
                 </div>
             </div>
 
             <!-- 오늘의 한 줄 칠판 -->
-            <div class="w-full lg:w-auto flex-1 max-w-xl bg-black/20 rounded-xl p-2.5 px-3.5 border border-white/10 flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2 overflow-hidden">
-                    <span class="text-sm shrink-0">🖍️ 오늘의 칠판:</span>
+            <div class="w-full xl:w-auto flex-1 min-w-0 max-w-xl bg-black/20 rounded-xl p-2.5 px-3.5 border border-white/10 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 overflow-hidden min-w-0">
+                    <span class="text-xs sm:text-sm shrink-0 whitespace-nowrap">🖍️ 오늘의 칠판:</span>
                     <span id="chalkboard-msg" class="font-hand text-lg text-amber-100 truncate"></span>
                 </div>
-                <button onclick="openChalkModal()" class="shrink-0 text-xs bg-white/15 hover:bg-white/25 px-2.5 py-1 rounded-lg transition cursor-pointer">
+                <button onclick="openChalkModal()" class="shrink-0 whitespace-nowrap text-xs bg-white/15 hover:bg-white/25 px-2.5 py-1 rounded-lg transition cursor-pointer">
                     수정
                 </button>
             </div>
 
             <!-- 우측 컨트롤 버튼 -->
-            <div class="flex items-center gap-2 self-end lg:self-center">
-                <button onclick="syncAllData(true)" title="최신 데이터 새로고침" class="bg-white/10 hover:bg-white/20 text-xs px-3 py-2 rounded-xl transition cursor-pointer">
+            <div class="flex items-center gap-2 self-end xl:self-center shrink-0">
+                <button onclick="syncAllData(true)" title="최신 데이터 새로고침" class="bg-white/10 hover:bg-white/20 text-xs px-3 py-2 rounded-xl transition cursor-pointer whitespace-nowrap">
                     🔄 새로고침
                 </button>
                 <button id="admin-key-btn" onclick="openAdminModal()" 
-                    class="hidden bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-xs px-3.5 py-2 rounded-xl shadow flex items-center gap-1.5 transition cursor-pointer">
+                    class="hidden bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-xs px-3.5 py-2 rounded-xl shadow flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap">
                     <span>🔑 교실 열쇠 (관리자)</span>
                     <span id="pending-count-badge" class="bg-red-600 text-white text-[10px] px-1.5 py-0.2 rounded-full">0</span>
                 </button>
-                <button onclick="logout()" class="bg-white/10 hover:bg-white/20 text-xs px-3 py-2 rounded-xl transition cursor-pointer">
+                <button onclick="logout()" class="bg-white/10 hover:bg-white/20 text-xs px-3 py-2 rounded-xl transition cursor-pointer whitespace-nowrap">
                     나가기
                 </button>
             </div>
@@ -231,17 +230,17 @@
                             ✏️ 목표 루틴 변경하기
                         </button>
                     </div>
-
-                    <!-- 오전 9시 이전 기상 인증 (실제 현재 시각 체크) -->
+                    <!-- 오전 10시 이전 기상 인증 (실제 현재 시각 체크) -->
                     <div class="border border-slate-200 rounded-xl p-4 bg-sky-50/40">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
                             <div>
-                                <h3 class="font-bold text-sm text-slate-800 flex items-center gap-1.5">
-                                    ⏰ 오전 9시 이전 기상 인증 <span class="text-xs font-normal text-sky-700 bg-sky-100 px-2 py-0.5 rounded-full">AM 08:59:59 마감</span>
+                                <h3 class="font-bold text-sm text-slate-800 flex flex-wrap items-center gap-1.5">
+                                    <span>⏰ 오전 10시 이전 기상 인증</span>
+                                    <span class="text-xs font-normal text-sky-700 bg-sky-100 px-2 py-0.5 rounded-full whitespace-nowrap">AM 09:59:59 마감</span>
                                 </h3>
-                                <p class="text-xs text-slate-500 mt-0.5">현재 시각 기준 오전 8시 59분 59초 이내 업로드 시 자동 인정됩니다.</p>
+                                <p class="text-xs text-slate-500 mt-0.5">현재 시각 기준 오전 9시 59분 59초 이내 업로드 시 자동 인정됩니다.</p>
                             </div>
-                            <label class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg cursor-pointer shadow-xs transition self-start sm:self-center">
+                            <label class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg cursor-pointer shadow-xs transition self-start sm:self-center whitespace-nowrap">
                                 📷 기상 사진 인증하기
                                 <input type="file" accept="image/*" class="hidden" onchange="handleWakeupUpload(event)">
                             </label>
@@ -384,7 +383,7 @@
                 <ul class="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5 list-disc list-inside">
                     <li><strong>인증 사진 자동 정리:</strong> 업로드 후 1개월(지난달)이 지난 사진 파일은 자동 영구 삭제되며, 달성률 및 인증 기록은 그대로 보존됩니다.</li>
                     <li><strong>중도 참여자 주차 기준:</strong> 승인일 기준 가장 가까운 월요일부터 경과 주차가 자동 계산됩니다.</li>
-                    <li><strong>기상 마감 기준:</strong> 서버 업로드 시각 기준 <strong>오전 08:59:59</strong>까지 인정됩니다.</li>
+                    <li><strong>기상 마감 기준:</strong> 서버 업로드 시각 기준 <strong>오전 09:59:59</strong>까지 인정됩니다.</li>
                 </ul>
             </div>
         </div>
@@ -913,7 +912,7 @@
             activeBtn.className = 'flex-1 py-2.5 px-3 rounded-xl font-bold text-sm transition bg-white text-emerald-800 shadow-sm cursor-pointer';
         }
 
-        // 실제 한국 시간(KST) 오전 08:59:59 기준 기상 인증 업로드
+        // 실제 한국 시간(KST) 오전 09:59:59 기준 기상 인증 업로드
         async function handleWakeupUpload(event) {
             if (!event.target.files.length) return;
             event.target.value = '';
@@ -925,9 +924,9 @@
                 return;
             }
 
-            // 오전 9시(09:00:00) 이상이면 지각 처리
-            if (hours >= 9) {
-                showToast(`🚨 현재 시각(${timeStr})은 오전 08:59:59를 지나 기상 인증이 인정되지 않습니다.`, 'error');
+            // 오전 10시(10:00:00) 이상이면 지각 처리
+            if (hours >= 10) {
+                showToast(`🚨 현재 시각(${timeStr})은 오전 09:59:59를 지나 기상 인증이 인정되지 않습니다.`, 'error');
                 return;
             }
 
@@ -1189,4 +1188,3 @@
     </script>
 </body>
 </html>
-```
