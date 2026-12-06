@@ -541,6 +541,24 @@
             return monday.toISOString().split('T')[0];
         }
 
+        // 이번 주 월요일 날짜 문자열(YYYY-MM-DD) 계산 (주차 자동 전환 기준)
+        function getCurrentWeekMondayStr() {
+            const { kst } = getKSTInfo();
+            const day = kst.getDay(); // 0(일), 1(월)... 6(토)
+            const diff = day === 0 ? -6 : 1 - day;
+            const monday = new Date(kst);
+            monday.setDate(kst.getDate() + diff);
+            return monday.toISOString().split('T')[0];
+        }
+
+        // 시작일(가장 가까운 월요일)이 아직 미래인지 확인
+        function isBeforeStartDate(approvedMondayStr) {
+            if (!approvedMondayStr) return false;
+            const { kst } = getKSTInfo();
+            const todayStr = kst.toISOString().split('T')[0];
+            return todayStr < approvedMondayStr;
+        }
+
         // 주간 달성률 계산 (기상 5회 + 루틴1 5회 + 루틴2 5회 = 총 15회 기준)
         function calcWeeklyRate(member) {
             const wakeCount = (member.wakeup || []).filter(Boolean).length;
@@ -722,19 +740,31 @@
             container.innerHTML = '';
             let totalFine = 0;
 
+            const { kst } = getKSTInfo();
+            const dayOfWeek = kst.getDay(); // 0(일), 6(토)일 때만 금주 미달성 확정
+
             state.members.forEach(member => {
                 const { rate } = calcWeeklyRate(member);
-                const currentWeekFail = rate < 60 ? 1 : 0;
+                const notStartedYet = isBeforeStartDate(member.approved_monday);
+                
+                // 시작 전이거나 평일 진행 중일 때는 벌금을 미리 부과하지 않음
+                // 주말(토/일)이 되었는데도 60% 미만일 때만 금주 미달성 1주 반영
+                const isWeekend = (dayOfWeek === 0 || dayOfWeek === 6);
+                const currentWeekFail = (!notStartedYet && isWeekend && rate < 60) ? 1 : 0;
                 const unpaidWeeks = (member.past_unpaid_weeks || 0) + currentWeekFail;
                 const fine = unpaidWeeks * 2500;
                 totalFine += fine;
+
+                const statusSubText = notStartedYet 
+                    ? `${member.approved_monday} 시작 예정` 
+                    : `미달성 ${unpaidWeeks}주 누적`;
 
                 const item = document.createElement('div');
                 item.className = 'flex items-center justify-between bg-white px-3.5 py-2.5 rounded-xl border border-rose-100 text-xs';
                 item.innerHTML = `
                     <div>
                         <span class="font-bold text-slate-800">${member.name}</span>
-                        <span class="block text-[11px] text-slate-400">미달성 ${unpaidWeeks}주 누적</span>
+                        <span class="block text-[11px] text-slate-400">${statusSubText}</span>
                     </div>
                     <div class="font-bold ${fine > 0 ? 'text-rose-600' : 'text-slate-400'}">
                         ${fine.toLocaleString()}원
